@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intelligent Replenishment System — 5-Layer Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #07080D;
+    --surface: #0F1018;
+    --border: #1C1D2A;
+    --text: #E8E2D5;
+    --muted: #6B6880;
+    --l1: #4A90D9; --l1bg: #0D1E35;
+    --l2: #48BB78; --l2bg: #0B1F14;
+    --l3: #B794F4; --l3bg: #1A0F2E;
+    --l4: #F6AD55; --l4bg: #271A08;
+    --l5: #FC8181; --l5bg: #2A0D0D;
+  }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  #deck {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 60px 80px;
+    opacity: 0;
+    transform: translateX(60px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+    pointer-events: none;
+  }
+  .slide.active {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: all;
+  }
+  .slide.exit {
+    opacity: 0;
+    transform: translateX(-60px);
+  }
+
+  .slide-inner {
+    width: 100%;
+    max-width: 920px;
+  }
+
+  .cover {
+    background: radial-gradient(ellipse at 30% 50%, #0D1E35 0%, #07080D 60%);
+    text-align: center;
+  }
+  .cover .eyebrow {
+    font-size: 11px;
+    letter-spacing: 5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .cover h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(32px, 5vw, 54px);
+    line-height: 1.15;
+    color: #F0EAD8;
+    margin-bottom: 16px;
+  }
+  .cover h1 em { color: var(--l1); font-style: italic; }
+  .cover .sub {
+    font-size: 16px;
+    color: var(--muted);
+    max-width: 480px;
+    margin: 0 auto 48px;
+    line-height: 1.6;
+  }
+  .layer-pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .pill {
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 500;
+    border: 1px solid;
+  }
+
+  .overview-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-top: 32px;
+  }
+  .ov-card {
+    border-radius: 10px;
+    padding: 20px 14px;
+    border: 1px solid;
+    text-align: center;
+  }
+  .ov-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 32px;
+    line-height: 1;
+    margin-bottom: 10px;
+  }
+  .ov-title { font-size: 12px; font-weight: 600; line-height: 1.4; margin-bottom: 6px; }
+  .ov-desc { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+  .layer-header { display: flex; align-items: center; gap: 18px; margin-bottom: 28px; }
+  .layer-badge {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    border: 2px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Serif Display', serif;
+    font-size: 22px;
+    flex-shrink: 0;
+  }
+  .layer-title h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(20px, 3vw, 28px);
+    color: #F0EAD8;
+    margin-bottom: 4px;
+  }
+  .layer-title p { font-size: 13px; font-style: italic; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .card-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  .mechanics-list { display: flex; flex-direction: column; gap: 10px; }
+  .mechanic { display: flex; gap: 12px; align-items: flex-start; }
+  .mechanic-dot { width: 6px; height: 6px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+  .mechanic-term { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+  .mechanic-detail { font-size: 12px; color: #AAA; line-height: 1.5; }
+
+  .example-steps { display: flex; flex-direction: column; gap: 10px; }
+  .step { display: flex; gap: 12px; align-items: flex-start; }
+  .step-num {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700;
+    flex-shrink: 0; margin-top: 2px;
+  }
+  .step-label { font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  .step-val { font-size: 12px; color: #B8B0A0; line-height: 1.5; }
+  .step-val.highlight { font-weight: 600; }
+
+  .matrix-wrap { overflow-x: auto; margin-top: 12px; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td { padding: 9px 12px; border: 1px solid var(--border); text-align: center; background: var(--surface); color: #B8B0A0; }
+  td.header-cell { background: #13131C; font-weight: 600; font-size: 11px; letter-spacing: 1px; }
+  td.warn { color: #FC8181; }
+
+  .formula-box {
+    background: #0A0A12;
+    border: 1px solid #2A2A3A;
+    border-radius: 8px;
+    padding: 14px 18px;
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    color: #E8E2D5;
+    margin-bottom: 14px;
+    letter-spacing: 0.5px;
+  }
+
+  .breaker-levels { display: flex; flex-direction: column; gap: 10px; }
+  .breaker { display: flex; gap: 14px; align-items: flex-start; padding: 12px 16px; border-radius: 8px; border: 1px solid; }
+  .breaker-icon { font-size: 18px; flex-shrink: 0; }
+  .breaker-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .breaker-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+
+  .summary-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 28px; }
+  .summary-table th {
+    text-align: left; font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    color: var(--muted); padding: 0 16px 12px; border-bottom: 1px solid var(--border);
+  }
+  .summary-table td {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    background: none; text-align: left; color: #C8C0B0;
+    border-left: none; border-right: none; border-top: none;
+  }
+  .summary-table td:first-child { width: 36px; text-align: center; }
+  .summary-table td.bold { font-weight: 600; color: #E8E2D5; font-size: 12px; }
+  .summary-table tr:last-child td { border-bottom: none; }
+
+  #nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 40px; border-top: 1px solid var(--border);
+    background: var(--surface); flex-shrink: 0;
+  }
+  .nav-btn {
+    background: none; border: 1px solid var(--border); color: #888;
+    padding: 10px 22px; border-radius: 6px; cursor: pointer;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; letter-spacing: 0.5px; transition: all 0.2s;
+  }
+  .nav-btn:hover { border-color: #555; color: #ccc; }
+  .nav-btn:disabled { opacity: 0.25; cursor: default; }
+  .nav-btn.primary { background: var(--l1); border-color: var(--l1); color: #000; font-weight: 600; }
+  .nav-btn.primary:hover { opacity: 0.85; }
+
+  #progress { display: flex; gap: 6px; align-items: center; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); cursor: pointer; transition: all 0.2s; }
+  .dot.active { width: 22px; border-radius: 4px; }
+  #slide-counter { font-size: 12px; color: var(--muted); min-width: 60px; text-align: center; }
+
+  .key-hint {
+    font-size: 11px; color: var(--muted);
+    position: fixed; bottom: 72px; right: 40px; opacity: 0.5; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="deck">
+
+  <!-- SLIDE 0: COVER -->
+  <div class="slide active" data-index="0">
+    <div class="slide-inner cover">
+      <div class="eyebrow">Inventory Management · Decision System</div>
+      <h1>Intelligent<br><em>Replenishment</em><br>System</h1>
+      <p class="sub">A five-layer optimization architecture that automates smarter restocking decisions — from product classification to circuit breaker safeguards.</p>
+      <div class="layer-pills">
+        <span class="pill" style="color:var(--l1);border-color:var(--l1);background:var(--l1bg)">Layer 1 · ABC-XYZ</span>
+        <span class="pill" style="color:var(--l2);border-color:var(--l2);background:var(--l2bg)">Layer 2 · Forecasting</span>
+        <span class="pill" style="color:var(--l3);border-color:var(--l3);background:var(--l3bg)">Layer 3 · Sigmoid</span>
+        <span class="pill" style="color:var(--l4);border-color:var(--l4);background:var(--l4bg)">Layer 4 · Dual-Track</span>
+        <span class="pill" style="color:var(--l5);border-color:var(--l5);background:var(--l5bg)">Layer 5 · Circuit Breaker</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 1: OVERVIEW -->
+  <div class="slide" data-index="1">
+    <div class="slide-inner">
+      <div class="eyebrow" style="font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">System Overview</div>
+      <h2 style="font-family:'DM Serif Display',serif;font-size:clamp(22px,3vw,32px);color:#F0EAD8;margin-bottom:6px;">Five Layers Working Together</h2>
+      <p style="font-size:13px;color:var(--muted);margin-bottom:0;">Each layer solves a specific problem. Together they form a complete replenishment engine.</p>
+      <div class="overview-grid">
+        <div class="ov-card" style="border-color:var(--l1);background:var(--l1bg)">
+          <div class="ov-num" style="color:var(--l1)">1</div>
+          <div class="ov-title" style="color:var(--l1)">ABC-XYZ Classification</div>
+          <div class="ov-desc">9 product categories, 9 tailored parameter sets</div>
+        </div>
+        <div class="ov-card" style="border-color:var(--l2);background:var(--l2bg)">
+          <div class="ov-num" style="color:var(--l2)">2</div>
+          <div class="ov-title" style="color:var(--l2)">Exponential Smoothing</div>
+          <div class="ov-desc">Demand forecast that adapts to recent trends</div>
+        </div>
+        <div class="ov-card" style="border-color:var(--l3);background:var(--l3bg)">
+          <div class="ov-num" style="color:var(--l3)">3</div>
+          <div class="ov-title" style="color:var(--l3)">Sigmoid Correction</div>
+          <div class="ov-desc">Smooth adjustment factor — no sudden jumps</div>
+        </div>
+        <div class="ov-card" style="border-color:var(--l4);background:var(--l4bg)">
+          <div class="ov-num" style="color:var(--l4)">4</div>
+          <div class="ov-title" style="color:var(--l4)">Dual-Track Delivery</div>
+          <div class="ov-desc">Mon cautious + Thu corrective = 3.5-day risk window</div>
+        </div>
+        <div class="ov-card" style="border-color:var(--l5);background:var(--l5bg)">
+          <div class="ov-num" style="color:var(--l5)">5</div>
+          <div class="ov-title" style="color:var(--l5)">Circuit Breaker</div>
+          <div class="ov-desc">3-level escalation for slow-moving inventory</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 2: LAYER 1 -->
+  <div class="slide" data-index="2">
+    <div class="slide-inner">
+      <div class="layer-header">
+        <div class="layer-badge" style="color:var(--l1);border-color:var(--l1);background:var(--l1bg)">1</div>
+        <div class="layer-title">
+          <h2>ABC-XYZ Two-Dimensional Classification</h2>
+          <p style="color:var(--l1)">Assign every product to one of 9 categories before replenishing</p>
+        </div>
+      </div>
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <div class="card-label">The Two Axes</div>
+            <div class="mechanics-list">
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l1)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l1)">ABC — Sales Volume</div>
+                  <div class="mechanic-detail">A = top 70% · B = 70–90% · C = bottom 10%</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l1)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l1)">XYZ — Demand Stability</div>
+                  <div class="mechanic-detail">X = stable (CV &lt; 0.5) · Y = fluctuating (CV &lt; 1) · Z = volatile (CV ≥ 1)</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l1)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l1)">Result</div>
+                  <div class="mechanic-detail">9 product classes, each with its own replenishment parameters</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="matrix-wrap" style="margin-top:14px;">
+            <table>
+              <tr>
+                <td class="header-cell" style="color:var(--l1)"></td>
+                <td class="header-cell" style="color:var(--l1)">X Stable</td>
+                <td class="header-cell" style="color:var(--l1)">Y Fluctuating</td>
+                <td class="header-cell" style="color:var(--l1)">Z Volatile</td>
+              </tr>
+              <tr>
+                <td class="header-cell" style="color:var(--l1)">A High</td>
+                <td>Auto-replenish</td><td>Monitor closely</td><td>High-freq small batch</td>
+              </tr>
+              <tr>
+                <td class="header-cell" style="color:var(--l1)">B Mid</td>
+                <td>Standard</td><td>Weekly review</td><td>Cautious</td>
+              </tr>
+              <tr>
+                <td class="header-cell" style="color:var(--l1)">C Low</td>
+                <td>Minimal stock</td><td>On-demand</td><td class="warn">⚠️ Eliminate candidate</td>
+              </tr>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">📋 Example — Classifying "Oat Milk 1L"</div>
+          <div class="example-steps">
+            <div class="step">
+              <div class="step-num" style="color:var(--l1);border-color:var(--l1);background:var(--l1bg)">1</div>
+              <div>
+                <div class="step-label">Sales rank check</div>
+                <div class="step-val">Top 65% of all SKUs by volume → <strong style="color:#ddd">Category A</strong></div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l1);border-color:var(--l1);background:var(--l1bg)">2</div>
+              <div>
+                <div class="step-label">Calculate CV</div>
+                <div class="step-val">CV = 12 ÷ 30 = <strong style="color:#ddd">0.40</strong> → below 0.5 → <strong style="color:#ddd">Category X</strong></div>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l1);border-color:var(--l1);background:var(--l1bg)">3</div>
+              <div>
+                <div class="step-label">Final classification</div>
+                <div class="step-val" style="color:var(--l1);font-weight:600">Class AX → Fully automated replenishment. No manual review needed.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 3: LAYER 2 -->
+  <div class="slide" data-index="3">
+    <div class="slide-inner">
+      <div class="layer-header">
+        <div class="layer-badge" style="color:var(--l2);border-color:var(--l2);background:var(--l2bg)">2</div>
+        <div class="layer-title">
+          <h2>Exponential Smoothing Forecast</h2>
+          <p style="color:var(--l2)">Weight recent sales more heavily — auto-detect trends without manual judgment</p>
+        </div>
+      </div>
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <div class="card-label">How It Works</div>
+            <div class="formula-box">S<sub>t</sub> = α × Actual<sub>t-1</sub> + (1−α) × S<sub>t-1</sub></div>
+            <div class="mechanics-list">
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l2)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l2)">α = 0.3</div>
+                  <div class="mechanic-detail">30% weight on today's actual sales</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l2)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l2)">Weight Decay</div>
+                  <div class="mechanic-detail">Today 30% → Yesterday 21% → 2 days ago 14.7% → decreasing...</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l2)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l2)">Why Not Simple Average?</div>
+                  <div class="mechanic-detail">A spike last month shouldn't weigh the same as yesterday. Exponential smoothing self-adjusts.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">📋 Example — Forecasting Day 4</div>
+          <div class="example-steps">
+            <div class="step">
+              <div class="step-num" style="color:var(--l2);border-color:var(--l2);background:var(--l2bg)">1</div>
+              <div><div class="step-label">Day 1</div><div class="step-val">Actual = 50 → S₁ = <strong style="color:#ddd">50</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l2);border-color:var(--l2);background:var(--l2bg)">2</div>
+              <div><div class="step-label">Day 2</div><div class="step-val">Actual = 60 → S₂ = 0.3×60 + 0.7×50 = <strong style="color:#ddd">53</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l2);border-color:var(--l2);background:var(--l2bg)">3</div>
+              <div><div class="step-label">Day 3</div><div class="step-val">Actual = 45 → S₃ = 0.3×45 + 0.7×53 = <strong style="color:#ddd">50.6</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l2);border-color:var(--l2);background:var(--l2bg)">4</div>
+              <div><div class="step-label">Day 4 Forecast</div><div class="step-val" style="color:var(--l2);font-weight:600">Use S₃ ≈ 51 units — blends trend without overreacting to Day 3 dip</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 4: LAYER 3 -->
+  <div class="slide" data-index="4">
+    <div class="slide-inner">
+      <div class="layer-header">
+        <div class="layer-badge" style="color:var(--l3);border-color:var(--l3);background:var(--l3bg)">3</div>
+        <div class="layer-title">
+          <h2>Sigmoid Continuous Correction</h2>
+          <p style="color:var(--l3)">Scale orders up or down smoothly — no rigid thresholds or sudden jumps</p>
+        </div>
+      </div>
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <div class="card-label">The Formula</div>
+            <div class="formula-box">Adj = 0.2 + 1.1 ÷ (1 + EXP(−4 × (STR − 1)))</div>
+            <div class="mechanics-list">
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l3)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l3)">STR (Sales Boost Rate)</div>
+                  <div class="mechanic-detail">Actual sales ÷ Expected sales. 0.8 = selling at 80% of target.</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l3)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l3)">Output Range</div>
+                  <div class="mechanic-detail">~0.2 (slow sales) → ~1.3 (booming sales)</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l3)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l3)">Why Sigmoid?</div>
+                  <div class="mechanic-detail">STR 79%→81% transitions coefficient 0.78→0.82 smoothly, not a cliff-jump</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">📋 Example — Sluggish Sales Week</div>
+          <div class="example-steps">
+            <div class="step">
+              <div class="step-num" style="color:var(--l3);border-color:var(--l3);background:var(--l3bg)">1</div>
+              <div><div class="step-label">Expected</div><div class="step-val"><strong style="color:#ddd">100 units</strong> forecasted</div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l3);border-color:var(--l3);background:var(--l3bg)">2</div>
+              <div><div class="step-label">Actual sold</div><div class="step-val">80 units → STR = <strong style="color:#ddd">0.80</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l3);border-color:var(--l3);background:var(--l3bg)">3</div>
+              <div><div class="step-label">Calculate Adj</div><div class="step-val">0.2 + 1.1÷(1+EXP(−4×(0.8−1))) = <strong style="color:#ddd">~0.54</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l3);border-color:var(--l3);background:var(--l3bg)">4</div>
+              <div><div class="step-label">Effect</div><div class="step-val" style="color:var(--l3);font-weight:600">Thursday order reduced to 54% of base — gentle pullback without overreaction</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 5: LAYER 4 -->
+  <div class="slide" data-index="5">
+    <div class="slide-inner">
+      <div class="layer-header">
+        <div class="layer-badge" style="color:var(--l4);border-color:var(--l4);background:var(--l4bg)">4</div>
+        <div class="layer-title">
+          <h2>Dual-Track Delivery System</h2>
+          <p style="color:var(--l4)">Two orders per week: one cautious, one corrective — risk window cut from 7 → 3.5 days</p>
+        </div>
+      </div>
+      <div class="two-col">
+        <div>
+          <div class="card">
+            <div class="card-label">The Two Orders</div>
+            <div class="mechanics-list">
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l4)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l4)">Monday (Order 1) — Conservative</div>
+                  <div class="mechanic-detail">= Forecast × 3.5 days × 0.8<br>0.8 buffer prevents overstocking if forecast is too high</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l4)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l4)">Thursday (Order 2) — Flexible</div>
+                  <div class="mechanic-detail">= Forecast × 3.5 days × Adj × MidAdj<br>Corrects Monday's estimate using mid-week actual data</div>
+                </div>
+              </div>
+              <div class="mechanic">
+                <div class="mechanic-dot" style="background:var(--l4)"></div>
+                <div>
+                  <div class="mechanic-term" style="color:var(--l4)">Why It Matters</div>
+                  <div class="mechanic-detail">Forecast errors corrected in 3.5 days — not locked in for a full 7-day cycle</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">📋 Example — "Greek Yogurt 500g"</div>
+          <div class="example-steps">
+            <div class="step">
+              <div class="step-num" style="color:var(--l4);border-color:var(--l4);background:var(--l4bg)">1</div>
+              <div><div class="step-label">Daily Forecast</div><div class="step-val">Smoothed = <strong style="color:#ddd">20 units/day</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l4);border-color:var(--l4);background:var(--l4bg)">2</div>
+              <div><div class="step-label">Monday Order</div><div class="step-val">20 × 3.5 × 0.8 = <strong style="color:#ddd">56 units</strong> (conservative)</div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l4);border-color:var(--l4);background:var(--l4bg)">3</div>
+              <div><div class="step-label">Mid-Week Reality</div><div class="step-val">Mon–Wed actual = 75 units → STR = <strong style="color:#ddd">1.07</strong> (above forecast!)</div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l4);border-color:var(--l4);background:var(--l4bg)">4</div>
+              <div><div class="step-label">Thursday Order</div><div class="step-val" style="color:var(--l4);font-weight:600">20 × 3.5 × 1.05 ≈ 73 units — detects spike, replenishes aggressively</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 6: LAYER 5 -->
+  <div class="slide" data-index="6">
+    <div class="slide-inner">
+      <div class="layer-header">
+        <div class="layer-badge" style="color:var(--l5);border-color:var(--l5);background:var(--l5bg)">5</div>
+        <div class="layer-title">
+          <h2>Three-Level Circuit Breaker</h2>
+          <p style="color:var(--l5)">Automatic escalation to stop replenishing dead stock</p>
+        </div>
+      </div>
+      <div class="two-col">
+        <div class="card">
+          <div class="card-label">Escalation Levels</div>
+          <div class="breaker-levels">
+            <div class="breaker" style="border-color:#F6AD5540;background:#271A08">
+              <div class="breaker-icon">👁</div>
+              <div>
+                <div class="breaker-title" style="color:#F6AD55">Level 1 — Watch</div>
+                <div class="breaker-desc">1 week sell-through &lt; 30% → Flagged for observation. No action yet.</div>
+              </div>
+            </div>
+            <div class="breaker" style="border-color:#FC8181aa;background:#2A1010">
+              <div class="breaker-icon">🔒</div>
+              <div>
+                <div class="breaker-title" style="color:#FC8181">Level 2 — Cap</div>
+                <div class="breaker-desc">2 consecutive weeks &lt; 40% → Orders hard-capped at ≤ 50 units.</div>
+              </div>
+            </div>
+            <div class="breaker" style="border-color:#FC8181;background:#3A0808">
+              <div class="breaker-icon">🚫</div>
+              <div>
+                <div class="breaker-title" style="color:#FC8181">Level 3 — Suspend</div>
+                <div class="breaker-desc">3 consecutive weeks &lt; 30% → ALL replenishment halted. Audit required.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-label">📋 Example — "Detox Tea"</div>
+          <div class="example-steps">
+            <div class="step">
+              <div class="step-num" style="color:var(--l5);border-color:var(--l5);background:var(--l5bg)">1</div>
+              <div><div class="step-label">Week 1</div><div class="step-val">Sell-through = <strong style="color:#ddd">25%</strong> → <strong style="color:#F6AD55">Level 1: flagged</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l5);border-color:var(--l5);background:var(--l5bg)">2</div>
+              <div><div class="step-label">Week 2</div><div class="step-val">Sell-through = <strong style="color:#ddd">35%</strong> → <strong style="color:#FC8181">Level 2: capped ≤ 50 units</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l5);border-color:var(--l5);background:var(--l5bg)">3</div>
+              <div><div class="step-label">Week 3</div><div class="step-val">Sell-through = <strong style="color:#ddd">22%</strong> → <strong style="color:#FC8181">Level 3: SUSPENDED</strong></div></div>
+            </div>
+            <div class="step">
+              <div class="step-num" style="color:var(--l5);border-color:var(--l5);background:var(--l5bg)">4</div>
+              <div><div class="step-label">Next Step</div><div class="step-val" style="color:var(--l5);font-weight:600">Team investigates root cause. Replenishment resumes only after resolution.</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLIDE 7: SUMMARY -->
+  <div class="slide" data-index="7">
+    <div class="slide-inner">
+      <div style="text-align:center;margin-bottom:8px;">
+        <div style="font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">Quick Reference</div>
+        <h2 style="font-family:'DM Serif Display',serif;font-size:clamp(22px,3vw,30px);color:#F0EAD8;">All 5 Layers at a Glance</h2>
+      </div>
+      <table class="summary-table">
+        <thead>
+          <tr>
+            <th>#</th><th>Layer</th><th>What It Does</th><th>Key Formula / Rule</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span style="color:var(--l1);font-weight:700">1</span></td>
+            <td class="bold">ABC-XYZ Classification</td>
+            <td>Groups products into 9 categories for tailored rules</td>
+            <td style="font-family:monospace;font-size:11px;color:#888">A/B/C × X/Y/Z = 9 types</td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--l2);font-weight:700">2</span></td>
+            <td class="bold">Exponential Smoothing</td>
+            <td>Demand forecast weighted to recent data</td>
+            <td style="font-family:monospace;font-size:11px;color:#888">S_t = 0.3×Actual + 0.7×S_(t-1)</td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--l3);font-weight:700">3</span></td>
+            <td class="bold">Sigmoid Correction</td>
+            <td>Scales order size smoothly based on sell-rate</td>
+            <td style="font-family:monospace;font-size:11px;color:#888">Adj = 0.2 + 1.1/(1+EXP(-4×(STR-1)))</td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--l4);font-weight:700">4</span></td>
+            <td class="bold">Dual-Track Delivery</td>
+            <td>Monday conservative + Thursday corrective orders</td>
+            <td style="font-family:monospace;font-size:11px;color:#888">Mon: F×3.5×0.8 / Thu: F×3.5×Adj</td>
+          </tr>
+          <tr>
+            <td><span style="color:var(--l5);font-weight:700">5</span></td>
+            <td class="bold">Circuit Breaker</td>
+            <td>3-level escalation for chronically slow products</td>
+            <td style="font-family:monospace;font-size:11px;color:#888">&lt;30% → Watch → Cap → Suspend</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top:28px;text-align:center;padding:16px;background:var(--surface);border-radius:8px;border:1px solid var(--border);">
+        <p style="font-size:13px;color:var(--muted);font-style:italic;">The five layers run sequentially — classification feeds the forecast, the forecast feeds the correction, which feeds the dual-track order, all protected by the circuit breaker.</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- end #deck -->
+
+<div id="nav">
+  <button class="nav-btn" id="prevBtn" onclick="go(-1)" disabled>← Back</button>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <div id="progress"></div>
+    <span id="slide-counter">1 / 8</span>
+  </div>
+  <button class="nav-btn primary" id="nextBtn" onclick="go(1)">Next →</button>
+</div>
+
+<div class="key-hint">← → arrow keys to navigate</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const dots = [];
+  const progress = document.getElementById('progress');
+  const counter = document.getElementById('slide-counter');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const colors = ['#4A90D9','#4A90D9','#4A90D9','#48BB78','#B794F4','#F6AD55','#FC8181','#E8E2D5'];
+  let current = 0;
+
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.style.background = i === 0 ? colors[0] : '';
+    d.onclick = () => goTo(i);
+    progress.appendChild(d);
+    dots.push(d);
+  });
+
+  function goTo(idx) {
+    if (idx < 0 || idx >= slides.length) return;
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current].classList.remove('exit'), 500);
+    dots[current].classList.remove('active');
+    dots[current].style.background = '';
+    dots[current].style.width = '';
+    current = idx;
+    slides[current].classList.add('active');
+    dots[current].classList.add('active');
+    dots[current].style.background = colors[current];
+    counter.textContent = (current + 1) + ' / ' + slides.length;
+    prevBtn.disabled = current === 0;
+    if (current === slides.length - 1) {
+      nextBtn.textContent = '✓ Done';
+      nextBtn.style.background = '#48BB78';
+      nextBtn.style.borderColor = '#48BB78';
+    } else {
+      nextBtn.textContent = 'Next →';
+      nextBtn.style.background = '';
+      nextBtn.style.borderColor = '';
+    }
+    nextBtn.disabled = false;
+  }
+
+  function go(dir) { goTo(current + dir); }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
+  });
+</script>
+</body>
+</html>
